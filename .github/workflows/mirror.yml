@@ -28,7 +28,7 @@ jobs:
       - name: Download latest gcloud CLI (rapid channel)
         run: |
           set -euo pipefail
-          BASE="https://dl.google.com/dl/cloudsdk/channels/rapid"
+          BASE="https://dl.google.com/dl/cloudsdk/channels/rapid/downloads"
           got=""
           for name in google-cloud-cli-linux-x86_64.tar.gz google-cloud-sdk-linux-x86_64.tar.gz; do
             echo "trying $BASE/$name"
