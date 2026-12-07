@@ -1,0 +1,85 @@
+# Deployed to the mirror repo as .github/workflows/mirror.yml
+# (github.com/Lormars/gcloud-surface-mirror). Source of truth lives here in glawer.
+name: mirror-gcloud-surface
+
+on:
+  schedule:
+    - cron: '17 6 * * *'          # daily, ~06:17 UTC — rapid channel, catch new surface early
+  workflow_dispatch: {}            # manual "Run workflow" button
+  push:
+    paths:
+      - '.github/workflows/mirror.yml'   # first run on setup / when the workflow itself changes;
+                                         # content commits don't touch this path, so no self-loop
+
+permissions:
+  contents: write                  # the job commits the refreshed mirror back to the repo
+
+concurrency:
+  group: mirror-gcloud-surface
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout mirror
+        uses: actions/checkout@v4
+
+      - name: Download latest gcloud CLI (rapid channel)
+        run: |
+          set -euo pipefail
+          BASE="https://dl.google.com/dl/cloudsdk/channels/rapid"
+          got=""
+          for name in google-cloud-cli-linux-x86_64.tar.gz google-cloud-sdk-linux-x86_64.tar.gz; do
+            echo "trying $BASE/$name"
+            if curl -fSL --retry 5 --retry-delay 15 -o /tmp/gcloud.tgz "$BASE/$name"; then
+              got="$name"; break
+            fi
+          done
+          [ -n "$got" ] || { echo "::error::could not download the gcloud tarball"; exit 1; }
+          echo "downloaded $got"
+          mkdir -p /tmp/sdk
+          tar -xzf /tmp/gcloud.tgz -C /tmp/sdk
+          test -d /tmp/sdk/google-cloud-sdk
+
+      - name: Filter to Google's own Python surface
+        run: |
+          set -euo pipefail
+          SRC=/tmp/sdk/google-cloud-sdk
+          VER="$(tr -d '[:space:]' < "$SRC/VERSION")"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "mirroring gcloud $VER"
+
+          # Drop the previously-mirrored trees first so upstream *deletions* are
+          # captured in the diff (a command/API that Google removes disappears here too).
+          git rm -rq --ignore-unmatch lib data VERSION RELEASE_NOTES README || true
+          rm -rf lib data VERSION RELEASE_NOTES README
+
+          # Keep: Google's own code. Drop: vendored third_party, the platform/ bundle,
+          # launcher scripts, and compiled bytecode.
+          mkdir -p lib
+          cp -a "$SRC/lib/surface"          lib/surface
+          cp -a "$SRC/lib/googlecloudsdk"   lib/googlecloudsdk
+          rm -rf lib/googlecloudsdk/third_party
+          [ -d "$SRC/data" ]        && cp -a "$SRC/data"      data      || true
+          cp -a "$SRC/VERSION"       VERSION
+          cp -a "$SRC/RELEASE_NOTES" RELEASE_NOTES
+          [ -f "$SRC/README" ]      && cp -a "$SRC/README"    README    || true
+
+          # Strip compiled bytecode (regenerated per install; pure noise, ~half the weight).
+          find lib data -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+          find lib data -type f -name '*.pyc' -delete 2>/dev/null || true
+
+      - name: Commit & push if changed
+        run: |
+          set -euo pipefail
+          git config user.name  "gcloud-surface-mirror[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes — gcloud $VER already mirrored."
+            exit 0
+          fi
+          git commit -m "gcloud $VER" \
+            -m "Automated daily mirror of the gcloud CLI Python surface (rapid channel). Upstream: dl.google.com/dl/cloudsdk."
+          git push

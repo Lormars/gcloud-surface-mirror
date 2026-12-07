@@ -1,0 +1,5 @@
+# Deployed to the mirror repo as .gitignore
+# Compiled Python bytecode — regenerated per install, never mirrored.
+__pycache__/
+*.pyc
+*.pyo
