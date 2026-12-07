@@ -22,10 +22,10 @@ Pulled from the `rapid` channel tarball each day and filtered to Google's own Py
 | Path | What it is |
 |------|------------|
 | `lib/surface/` | The full `gcloud` command tree — every group/command, its flags and help text |
-| `lib/googlecloudsdk/generated_clients/` | Generated API clients (message types + methods) per API/version — where new/unannounced APIs first appear |
+| `lib/googlecloudsdk/generated_clients/` | Generated API clients (message types + methods) per API/version — where new/unannounced APIs first appear; incl. `apis/apis_map.py`, the API→version registry |
 | `lib/googlecloudsdk/api_lib/` | Hand-written API wrappers (which endpoints get called, undocumented quirks) |
 | `lib/googlecloudsdk/command_lib/` | Per-command helper logic |
-| `lib/googlecloudsdk/core/`, `schemas/`, … | The rest of Google's own SDK Python (incl. `core/apis/apis_map.py`, the API→version→endpoint registry) |
+| `lib/googlecloudsdk/core/`, `schemas/`, … | The rest of Google's own SDK Python (config, auth, resource parsing, declarative resource schemas) |
 | `data/cli/gcloud_completions.py` | A single serialized dump of the entire command+flag tree — a one-file diff of the whole surface |
 | `VERSION`, `RELEASE_NOTES` | Version pin + upstream changelog |
 
